@@ -54,11 +54,27 @@ fun PlayerScreen(path: String, nav: Nav) {
             savePosition()
             player.release()
             setFullscreen(context.findActivity(), false)
-            PlayerBrightness.reset(context)
+            PlayerBrightness.reset(context, endSession = true)
         }
     }
 
     val onFull: (Boolean) -> Unit = { full -> fullscreen = full; setFullscreen(context.findActivity(), full) }
+    // Give the phone its own brightness back as soon as the app leaves the screen
+    // (Home, app switcher, screen off), and put the player's level back on return.
+    DisposableEffect(Unit) {
+        val lifecycle = (context.findActivity() as? androidx.activity.ComponentActivity)?.lifecycle
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> PlayerBrightness.reset(context, endSession = false)
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME ->
+                    if (PlayerBrightness.session >= 0f) PlayerBrightness.apply(context, PlayerBrightness.session)
+                else -> Unit
+            }
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+
     LaunchedEffect(Unit) {
         if (startFullscreen) setFullscreen(context.findActivity(), true)
         val s = Store.settings.value

@@ -332,6 +332,10 @@ class PlaybackGestureLayout(context: Context, val playerView: PlayerView) : Fram
 
 /** Brightness of the player's window, separate from the phone's own brightness setting. */
 object PlayerBrightness {
+    /** The level the open player is using (0..1), or -1 when it follows the phone. Re-applied when the app comes back. */
+    var session = -1f
+        private set
+
     /** The window's brightness 0..1; when the window follows the phone, the phone's current level. */
     fun current(context: Context): Float {
         val window = context.findActivity()?.window ?: return 0.5f
@@ -343,14 +347,16 @@ object PlayerBrightness {
     }
 
     fun apply(context: Context, brightness: Float) {
+        session = brightness.coerceIn(0f, 1f)
         val window = context.findActivity()?.window ?: return
         val attrs = window.attributes
         attrs.screenBrightness = brightness.coerceIn(0f, 1f)
         window.attributes = attrs
     }
 
-    /** Hand brightness back to the phone. */
-    fun reset(context: Context) {
+    /** Hand brightness back to the phone. [endSession] = the player is closing (otherwise the app is only paused). */
+    fun reset(context: Context, endSession: Boolean = true) {
+        if (endSession) session = -1f
         val window = context.findActivity()?.window ?: return
         val attrs = window.attributes
         attrs.screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
