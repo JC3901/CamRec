@@ -90,6 +90,7 @@ fun VideoSurface(
         setShowPreviousButton(false)
         setFullscreenButtonClickListener { full -> onFullscreen(full) }
         if (isFullscreen) setFullscreenButtonState(true)
+        if (gestures) enableLiveScrubbing(this)
         if (onControlsVisible != null) {
             setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v -> onControlsVisible(v == View.VISIBLE) })
         }
@@ -108,4 +109,45 @@ fun VideoSurface(
             update = { it.player = player },
         )
     }
+}
+
+/**
+ * Makes dragging the progress bar move the video while you drag (PlayerView normally only seeks
+ * when you let go). Seeks go to the nearest keyframe while dragging so they keep up, and the
+ * PlayerView's own seek on release lands on the exact spot.
+ */
+@OptIn(UnstableApi::class)
+private fun enableLiveScrubbing(view: PlayerView) {
+    val timeBar = view.findViewById<androidx.media3.ui.TimeBar>(androidx.media3.ui.R.id.exo_progress) ?: return
+    timeBar.addListener(object : androidx.media3.ui.TimeBar.OnScrubListener {
+        private var wasPlaying = false
+        private var lastSeekAt = 0L
+        private val exo get() = view.player as? ExoPlayer
+
+        override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) {
+            val p = exo ?: return
+            wasPlaying = p.playWhenReady
+            p.playWhenReady = false
+            p.setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)
+            seek(p, position)
+        }
+
+        override fun onScrubMove(timeBar: androidx.media3.ui.TimeBar, position: Long) {
+            val p = exo ?: return
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastSeekAt >= 60) seek(p, position)
+        }
+
+        override fun onScrubStop(timeBar: androidx.media3.ui.TimeBar, position: Long, canceled: Boolean) {
+            val p = exo ?: return
+            p.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
+            p.seekTo(position)
+            p.playWhenReady = wasPlaying
+        }
+
+        private fun seek(p: ExoPlayer, position: Long) {
+            lastSeekAt = android.os.SystemClock.uptimeMillis()
+            p.seekTo(position)
+        }
+    })
 }
