@@ -53,6 +53,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.platform.LocalContext
 import com.jc.camrec.data.Follow
 import com.jc.camrec.rec.Recorder
 import com.jc.camrec.sites.Cam
@@ -76,11 +80,15 @@ private object DiscoverState {
     var loading by mutableStateOf(false)
     var error by mutableStateOf<Throwable?>(null)
     var loadedKey by mutableStateOf("")
+    var refreshing by mutableStateOf(false)
+    /** Bumped on pull-to-refresh so thumbnails are fetched again instead of coming from the image cache. */
+    var thumbStamp by mutableStateOf(0L)
     var job: Job? = null
 }
 
 private const val PAGE = 60
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiscoverScreen(nav: Nav) {
     val s = DiscoverState
@@ -89,18 +97,23 @@ fun DiscoverScreen(nav: Nav) {
     val grid = rememberLazyGridState()
     val active by Recorder.active.collectAsState()
 
-    fun load(reset: Boolean) {
+    fun load(reset: Boolean, refresh: Boolean = false) {
         if (s.loading && !reset) return
         s.job?.cancel()
-        if (reset) { s.cams = emptyList(); s.hasMore = true; s.error = null }
+        // A pull-to-refresh keeps the current rooms on screen until the new list arrives.
+        if (reset && !refresh) s.cams = emptyList()
+        if (reset) { s.hasMore = true; s.error = null }
         val site = s.site; val gender = s.gender; val query = s.appliedQuery
-        val offset = s.cams.size
-        s.loading = true
+        val offset = if (reset) 0 else s.cams.size
+        s.loading = !refresh
+        s.refreshing = refresh
         s.job = scope.launch {
             try {
                 val page = withContext(Dispatchers.IO) { site.list(gender, query, offset, PAGE) }
-                val known = s.cams.map { it.username.lowercase() }.toHashSet()
-                s.cams = s.cams + page.cams.filter { known.add(it.username.lowercase()) }
+                val base = if (reset) emptyList() else s.cams
+                val known = base.map { it.username.lowercase() }.toHashSet()
+                s.cams = base + page.cams.filter { known.add(it.username.lowercase()) }
+                if (refresh) s.thumbStamp = System.currentTimeMillis()
                 s.hasMore = page.hasMore
                 s.total = page.total
                 s.loadedKey = "${site.id}|$gender|$query"
@@ -110,6 +123,7 @@ fun DiscoverScreen(nav: Nav) {
                 s.error = e
             } finally {
                 s.loading = false
+                s.refreshing = false
             }
         }
     }
@@ -119,7 +133,9 @@ fun DiscoverScreen(nav: Nav) {
     }
     LaunchedEffect(grid) {
         snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
-            .collect { last -> if (last >= s.cams.size - 12 && s.hasMore && !s.loading && s.error == null && s.cams.isNotEmpty()) load(reset = false) }
+            .collect { last ->
+                if (last >= s.cams.size - 12 && s.hasMore && !s.loading && !s.refreshing && s.error == null && s.cams.isNotEmpty()) load(reset = false)
+            }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -156,6 +172,11 @@ fun DiscoverScreen(nav: Nav) {
             return@Column
         }
 
+        PullToRefreshBox(
+            isRefreshing = s.refreshing,
+            onRefresh = { load(reset = true, refresh = true) },
+            modifier = Modifier.fillMaxSize(),
+        ) {
         LazyVerticalGrid(
             state = grid,
             columns = GridCells.Adaptive(160.dp),
@@ -177,7 +198,7 @@ fun DiscoverScreen(nav: Nav) {
                 }
             }
             items(s.cams, key = { it.site + "/" + it.username }) { cam ->
-                CamCard(cam, recording = active.containsKey(Follow.key(cam.site, cam.username))) {
+                CamCard(cam, recording = active.containsKey(Follow.key(cam.site, cam.username)), thumbStamp = s.thumbStamp) {
                     nav.push(Screen.Watch(cam.site, cam.username))
                 }
             }
@@ -191,15 +212,22 @@ fun DiscoverScreen(nav: Nav) {
                 }
             }
         }
+        }
     }
 }
 
 @Composable
-fun CamCard(cam: Cam, recording: Boolean, onClick: () -> Unit) {
+fun CamCard(cam: Cam, recording: Boolean, thumbStamp: Long = 0L, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val thumb = remember(cam.thumbnail, thumbStamp) {
+        val url = cam.thumbnail
+        if (url == null || thumbStamp == 0L) url
+        else ImageRequest.Builder(context).data(url).memoryCacheKey("$url#$thumbStamp").diskCacheKey("$url#$thumbStamp").build()
+    }
     Column(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(10.dp))) {
             AsyncImage(
-                model = cam.thumbnail, contentDescription = cam.username,
+                model = thumb, contentDescription = cam.username,
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
             )
             Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

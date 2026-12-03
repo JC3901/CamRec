@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
@@ -71,19 +72,37 @@ fun setFullscreen(activity: Activity?, on: Boolean) {
 
 @OptIn(UnstableApi::class)
 @Composable
-fun VideoSurface(player: ExoPlayer, modifier: Modifier, onFullscreen: (Boolean) -> Unit) {
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            PlayerView(ctx).apply {
-                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                this.player = player
-                keepScreenOn = true
-                setShowNextButton(false)
-                setShowPreviousButton(false)
-                setFullscreenButtonClickListener { full -> onFullscreen(full) }
-            }
-        },
-        update = { it.player = player },
-    )
+fun VideoSurface(
+    player: ExoPlayer,
+    modifier: Modifier,
+    /** Hold-for-speed and swipe-to-seek (see [PlaybackGestureLayout]). Off for live streams. */
+    gestures: Boolean = false,
+    onControlsVisible: ((Boolean) -> Unit)? = null,
+    onFullscreen: (Boolean) -> Unit,
+) {
+    fun makePlayerView(ctx: Context) = PlayerView(ctx).apply {
+        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        this.player = player
+        keepScreenOn = true
+        setShowNextButton(false)
+        setShowPreviousButton(false)
+        setFullscreenButtonClickListener { full -> onFullscreen(full) }
+        if (onControlsVisible != null) {
+            setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v -> onControlsVisible(v == View.VISIBLE) })
+        }
+    }
+
+    if (gestures) {
+        AndroidView(
+            modifier = modifier,
+            factory = { ctx -> PlaybackGestureLayout(ctx, makePlayerView(ctx)).also { it.player = player } },
+            update = { it.player = player; it.playerView.player = player },
+        )
+    } else {
+        AndroidView(
+            modifier = modifier,
+            factory = { ctx -> makePlayerView(ctx) },
+            update = { it.player = player },
+        )
+    }
 }

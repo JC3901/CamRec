@@ -37,7 +37,22 @@ data class Settings(
     /** Heads-up notification when a followed room goes live. */
     val notifyOnLive: Boolean = true,
     val adultConfirmed: Boolean = false,
+
+    // Gestures (library player).
+    /** Press and hold on the video to play it at [holdSpeed]. */
+    val holdSpeedEnabled: Boolean = true,
+    /** 0.00x to 6.00x. 0 freezes the picture while held. */
+    val holdSpeed: Float = 2.0f,
+    /** While holding, slide left/right to change the speed by [holdSwipeStep]. */
+    val holdSwipeEnabled: Boolean = true,
+    val holdSwipeStep: Float = 0.25f,
+    /** Swipe left/right on the video to seek. */
+    val swipeSeekEnabled: Boolean = true,
+    /** Seek by single frames instead of seconds. */
+    val seekByFrame: Boolean = false,
 )
+
+const val MAX_HOLD_SPEED = 6f
 
 object Store {
     private val prefs by lazy { App.ctx.getSharedPreferences("camrec", Context.MODE_PRIVATE) }
@@ -61,6 +76,12 @@ object Store {
             notifyOnStart = prefs.getBoolean("notifyOnStart", d.notifyOnStart),
             notifyOnLive = prefs.getBoolean("notifyOnLive", d.notifyOnLive),
             adultConfirmed = prefs.getBoolean("adultConfirmed", d.adultConfirmed),
+            holdSpeedEnabled = prefs.getBoolean("holdSpeedEnabled", d.holdSpeedEnabled),
+            holdSpeed = prefs.getFloat("holdSpeed", d.holdSpeed).coerceIn(0f, MAX_HOLD_SPEED),
+            holdSwipeEnabled = prefs.getBoolean("holdSwipeEnabled", d.holdSwipeEnabled),
+            holdSwipeStep = prefs.getFloat("holdSwipeStep", d.holdSwipeStep),
+            swipeSeekEnabled = prefs.getBoolean("swipeSeekEnabled", d.swipeSeekEnabled),
+            seekByFrame = prefs.getBoolean("seekByFrame", d.seekByFrame),
         )
     }
 
@@ -76,6 +97,12 @@ object Store {
             .putBoolean("notifyOnStart", s.notifyOnStart)
             .putBoolean("notifyOnLive", s.notifyOnLive)
             .putBoolean("adultConfirmed", s.adultConfirmed)
+            .putBoolean("holdSpeedEnabled", s.holdSpeedEnabled)
+            .putFloat("holdSpeed", s.holdSpeed)
+            .putBoolean("holdSwipeEnabled", s.holdSwipeEnabled)
+            .putFloat("holdSwipeStep", s.holdSwipeStep)
+            .putBoolean("swipeSeekEnabled", s.swipeSeekEnabled)
+            .putBoolean("seekByFrame", s.seekByFrame)
             .apply()
         _settings.value = s
     }
