@@ -54,11 +54,16 @@ fun PlayerScreen(path: String, nav: Nav) {
             savePosition()
             player.release()
             setFullscreen(context.findActivity(), false)
+            PlayerBrightness.reset(context)
         }
     }
 
     val onFull: (Boolean) -> Unit = { full -> fullscreen = full; setFullscreen(context.findActivity(), full) }
-    LaunchedEffect(Unit) { if (startFullscreen) setFullscreen(context.findActivity(), true) }
+    LaunchedEffect(Unit) {
+        if (startFullscreen) setFullscreen(context.findActivity(), true)
+        val s = Store.settings.value
+        if (s.rememberBrightness && s.playerBrightness >= 0f) PlayerBrightness.apply(context, s.playerBrightness)
+    }
 
     if (showGestures) GestureSettingsSheet(onDismiss = { showGestures = false })
 

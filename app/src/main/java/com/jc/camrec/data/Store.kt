@@ -53,6 +53,12 @@ data class Settings(
     val swipeSeekEnabled: Boolean = true,
     /** Seek by single frames instead of seconds. */
     val seekByFrame: Boolean = false,
+    /** Swipe up/down on the left half of the video to change the brightness. */
+    val swipeBrightnessEnabled: Boolean = true,
+    /** Keep the last brightness for the next video, even after the app is closed. */
+    val rememberBrightness: Boolean = true,
+    /** Saved player brightness 0..1, or -1 to use the phone's brightness. */
+    val playerBrightness: Float = -1f,
 )
 
 const val MAX_HOLD_SPEED = 6f
@@ -86,6 +92,9 @@ object Store {
             holdSwipeStep = prefs.getFloat("holdSwipeStep", d.holdSwipeStep),
             swipeSeekEnabled = prefs.getBoolean("swipeSeekEnabled", d.swipeSeekEnabled),
             seekByFrame = prefs.getBoolean("seekByFrame", d.seekByFrame),
+            swipeBrightnessEnabled = prefs.getBoolean("swipeBrightnessEnabled", d.swipeBrightnessEnabled),
+            rememberBrightness = prefs.getBoolean("rememberBrightness", d.rememberBrightness),
+            playerBrightness = prefs.getFloat("playerBrightness", d.playerBrightness),
         )
     }
 
@@ -108,6 +117,9 @@ object Store {
             .putFloat("holdSwipeStep", s.holdSwipeStep)
             .putBoolean("swipeSeekEnabled", s.swipeSeekEnabled)
             .putBoolean("seekByFrame", s.seekByFrame)
+            .putBoolean("swipeBrightnessEnabled", s.swipeBrightnessEnabled)
+            .putBoolean("rememberBrightness", s.rememberBrightness)
+            .putFloat("playerBrightness", s.playerBrightness)
             .apply()
         _settings.value = s
     }

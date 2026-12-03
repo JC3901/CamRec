@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -72,6 +73,33 @@ fun GestureSettings() {
                 Store.updateSettings { it.copy(seekByFrame = v) }
             }
             if (s.seekByFrame) Hint("Frame stepping pauses the video so you can see each frame.")
+        }
+
+        Toggle(
+            "Swipe for brightness",
+            "Swipe up or down on the left side of the video to make it brighter or darker.",
+            s.swipeBrightnessEnabled,
+        ) { on -> Store.updateSettings { it.copy(swipeBrightnessEnabled = on) } }
+
+        if (s.swipeBrightnessEnabled) {
+            Toggle(
+                "Remember brightness",
+                "Keep the brightness you last set for the next video, even after closing the app. " +
+                    "When off, each video starts at your phone's brightness.",
+                s.rememberBrightness,
+            ) { on -> Store.updateSettings { it.copy(rememberBrightness = on) } }
+
+            if (s.rememberBrightness) {
+                Column {
+                    Hint(
+                        if (s.playerBrightness >= 0f) "Saved brightness: ${(s.playerBrightness * 100).toInt()}%"
+                        else "No brightness saved yet: videos use your phone's brightness.",
+                    )
+                    if (s.playerBrightness >= 0f) {
+                        TextButton(onClick = { Store.updateSettings { it.copy(playerBrightness = -1f) } }) { Text("Use phone brightness") }
+                    }
+                }
+            }
         }
     }
 }

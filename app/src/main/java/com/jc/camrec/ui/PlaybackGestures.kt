@@ -26,6 +26,7 @@ import kotlin.math.roundToLong
  * - Press and hold: play at the custom hold speed (0.00x–6.00x) until you let go.
  * - While holding, slide right/left: raise/lower that speed by the swipe step (0.25x by default).
  * - Swipe left/right: seek back/forward by 1 second or 1 frame per step.
+ * - Swipe up/down on the left half: change the brightness (optionally remembered for the next video).
  *
  * Taps still go to the PlayerView (show/hide controls), and dragging the time bar still scrubs:
  * the time bar asks its parents not to intercept, and this layout respects that.
@@ -34,7 +35,7 @@ import kotlin.math.roundToLong
 class PlaybackGestureLayout(context: Context, val playerView: PlayerView) : FrameLayout(context) {
     var player: ExoPlayer? = null
 
-    private enum class Mode { NONE, IGNORE, HOLD, SEEK }
+    private enum class Mode { NONE, IGNORE, HOLD, SEEK, BRIGHTNESS }
 
     private var mode = Mode.NONE
     /** True once a gesture has taken the touch stream from the PlayerView. */
@@ -47,6 +48,8 @@ class PlaybackGestureLayout(context: Context, val playerView: PlayerView) : Fram
     private var downY = 0f
     private var lastX = 0f
     private var anchorX = 0f
+    private var anchorY = 0f
+    private var startBrightness = 0f
 
     private val density = resources.displayMetrics.density
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -130,13 +133,17 @@ class PlaybackGestureLayout(context: Context, val playerView: PlayerView) : Fram
                         val dy = ev.y - downY
                         if (abs(dx) > touchSlop || abs(dy) > touchSlop) {
                             removeCallbacks(longPress)
-                            mode = if (abs(dx) > abs(dy) && Store.settings.value.swipeSeekEnabled && player != null) {
+                            val s = Store.settings.value
+                            mode = if (abs(dx) > abs(dy) && s.swipeSeekEnabled && player != null) {
                                 startSeek(ev.x); Mode.SEEK
+                            } else if (abs(dy) > abs(dx) && s.swipeBrightnessEnabled && downX < width / 2f) {
+                                startBrightness(ev.y); Mode.BRIGHTNESS
                             } else Mode.IGNORE
                         }
                     }
                     Mode.HOLD -> holdSwipe(ev.x)
                     Mode.SEEK -> seekSwipe(ev.x)
+                    Mode.BRIGHTNESS -> brightnessSwipe(ev.y)
                     Mode.IGNORE -> Unit
                 }
             }
@@ -145,6 +152,7 @@ class PlaybackGestureLayout(context: Context, val playerView: PlayerView) : Fram
                 when (mode) {
                     Mode.HOLD -> endHold()
                     Mode.SEEK -> endSeek()
+                    Mode.BRIGHTNESS -> endBrightness()
                     else -> Unit
                 }
                 mode = Mode.NONE
@@ -270,6 +278,33 @@ class PlaybackGestureLayout(context: Context, val playerView: PlayerView) : Fram
         return if (seekByFrame) base + String.format(Locale.US, ".%03d", ms % 1000) else base
     }
 
+    // ---- Swipe for brightness (left half) ----
+
+    private fun startBrightness(y: Float) {
+        steal()
+        anchorY = y
+        startBrightness = PlayerBrightness.current(context)
+        showLabel(brightnessText(startBrightness), sticky = true)
+    }
+
+    private fun brightnessSwipe(y: Float) {
+        // Sliding up the full height of the video goes from 0% to 100%.
+        val range = (height * 0.9f).coerceAtLeast(1f)
+        val b = (startBrightness + (anchorY - y) / range).coerceIn(0f, 1f)
+        val old = PlayerBrightness.current(context)
+        PlayerBrightness.apply(context, b)
+        if ((b * 100).toInt() != (old * 100).toInt() && (b == 0f || b == 1f)) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        showLabel(brightnessText(b), sticky = true)
+    }
+
+    private fun endBrightness() {
+        val b = PlayerBrightness.current(context)
+        if (Store.settings.value.rememberBrightness) Store.updateSettings { it.copy(playerBrightness = b) }
+        showLabel(brightnessText(b), sticky = false)
+    }
+
+    private fun brightnessText(b: Float) = "☀ ${(b * 100).toInt()}%"
+
     // ---- Label ----
 
     private fun showLabel(text: String, sticky: Boolean) {
@@ -292,5 +327,33 @@ class PlaybackGestureLayout(context: Context, val playerView: PlayerView) : Fram
 
     companion object {
         private const val HOLD_DELAY_MS = 350L
+    }
+}
+
+/** Brightness of the player's window, separate from the phone's own brightness setting. */
+object PlayerBrightness {
+    /** The window's brightness 0..1; when the window follows the phone, the phone's current level. */
+    fun current(context: Context): Float {
+        val window = context.findActivity()?.window ?: return 0.5f
+        val b = window.attributes.screenBrightness
+        if (b >= 0f) return b
+        return try {
+            android.provider.Settings.System.getInt(context.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f
+        } catch (_: Exception) { 0.5f }
+    }
+
+    fun apply(context: Context, brightness: Float) {
+        val window = context.findActivity()?.window ?: return
+        val attrs = window.attributes
+        attrs.screenBrightness = brightness.coerceIn(0f, 1f)
+        window.attributes = attrs
+    }
+
+    /** Hand brightness back to the phone. */
+    fun reset(context: Context) {
+        val window = context.findActivity()?.window ?: return
+        val attrs = window.attributes
+        attrs.screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        window.attributes = attrs
     }
 }
