@@ -66,8 +66,10 @@ fun PlayerScreen(path: String, nav: Nav) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
                 androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> PlayerBrightness.reset(context, endSession = false)
-                androidx.lifecycle.Lifecycle.Event.ON_RESUME ->
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
+                    PlayerBrightness.capturePhone(context)
                     if (PlayerBrightness.session >= 0f) PlayerBrightness.apply(context, PlayerBrightness.session)
+                }
                 else -> Unit
             }
         }
@@ -78,6 +80,7 @@ fun PlayerScreen(path: String, nav: Nav) {
     LaunchedEffect(Unit) {
         if (startFullscreen) setFullscreen(context.findActivity(), true)
         val s = Store.settings.value
+        PlayerBrightness.capturePhone(context)
         if (s.rememberBrightness && s.playerBrightness >= 0f) PlayerBrightness.apply(context, s.playerBrightness)
     }
 

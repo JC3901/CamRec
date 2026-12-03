@@ -19,6 +19,12 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -82,6 +88,17 @@ fun GestureSettings() {
         ) { on -> Store.updateSettings { it.copy(swipeBrightnessEnabled = on) } }
 
         if (s.swipeBrightnessEnabled) {
+            Choice(
+                "Brightness changes",
+                s.brightnessVideoOnly,
+                listOf(false to "Whole screen", true to "Video only"),
+            ) { v -> Store.updateSettings { it.copy(brightnessVideoOnly = v) } }
+            Hint(
+                if (s.brightnessVideoOnly) "Darkens just the video. Never changes your phone's brightness, but 100% is your phone's current level."
+                else "Changes the screen's brightness while the video is open, so it can go brighter than your phone.",
+            )
+            if (!s.brightnessVideoOnly) RestorePhoneBrightness()
+
             Toggle(
                 "Remember brightness",
                 "Keep the brightness you last set for the next video, even after closing the app. " +
@@ -100,6 +117,43 @@ fun GestureSettings() {
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Some phones (e.g. Xiaomi HyperOS) keep the player's brightness after the app closes. With
+ * "Modify system settings" allowed, CamRec writes the phone's own brightness back when you leave.
+ */
+@Composable
+private fun RestorePhoneBrightness() {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(PlayerBrightness.canRestorePhone(context)) }
+    DisposableEffect(Unit) {
+        val lifecycle = (context.findActivity() as? androidx.activity.ComponentActivity)?.lifecycle
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) allowed = PlayerBrightness.canRestorePhone(context)
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+    Column {
+        Text("Put my phone's brightness back")
+        Hint(
+            if (allowed) "On. When you leave a video, CamRec sets your phone's brightness back to what it was."
+            else "Some phones (like Xiaomi) keep the video's brightness after you close the app. " +
+                "Allow CamRec to modify system settings so it can put your brightness back.",
+        )
+        if (!allowed) {
+            OutlinedButton(onClick = {
+                try {
+                    context.startActivity(
+                        android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))
+                    )
+                } catch (_: Exception) {
+                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS))
+                }
+            }) { Text("Allow") }
         }
     }
 }

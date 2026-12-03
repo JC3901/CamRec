@@ -80,11 +80,27 @@ class PlaybackGestureLayout(context: Context, val playerView: PlayerView) : Fram
         visibility = View.GONE
     }
 
+    /** Black layer over the picture for "video only" brightness. */
+    private val dim = View(context).apply {
+        setBackgroundColor(0xFF000000.toInt())
+        alpha = 0f
+        isClickable = false
+        isFocusable = false
+    }
+
+    private fun setDim(level: Float) {
+        // Keep a little picture even at 0%.
+        dim.alpha = if (Store.settings.value.brightnessVideoOnly) (1f - level.coerceIn(0f, 1f)) * 0.9f else 0f
+    }
+
+    private val dimListener: (Float) -> Unit = { setDim(it) }
+
     private val hideLabel = Runnable { label.visibility = View.GONE }
     private val longPress = Runnable { startHold() }
 
     init {
         addView(playerView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(dim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(label, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
             topMargin = (32 * density).toInt()
         })
@@ -283,7 +299,7 @@ class PlaybackGestureLayout(context: Context, val playerView: PlayerView) : Fram
     private fun startBrightness(y: Float) {
         steal()
         anchorY = y
-        startBrightness = PlayerBrightness.current(context)
+        startBrightness = PlayerBrightness.current(context).coerceIn(0f, 1f)
         showLabel(brightnessText(startBrightness), sticky = true)
     }
 
@@ -314,7 +330,15 @@ class PlaybackGestureLayout(context: Context, val playerView: PlayerView) : Fram
         if (!sticky) postDelayed(hideLabel, 700)
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        PlayerBrightness.videoListener = dimListener
+        setDim(if (PlayerBrightness.session >= 0f) PlayerBrightness.session else 1f)
+    }
+
     override fun onDetachedFromWindow() {
+        // Only clear it if it's ours: going fullscreen attaches the new layer before this one leaves.
+        if (PlayerBrightness.videoListener === dimListener) PlayerBrightness.videoListener = null
         removeCallbacks(longPress)
         removeCallbacks(hideLabel)
         if (mode == Mode.HOLD) player?.let { it.setPlaybackSpeed(savedSpeed) }
@@ -330,36 +354,93 @@ class PlaybackGestureLayout(context: Context, val playerView: PlayerView) : Fram
     }
 }
 
-/** Brightness of the player's window, separate from the phone's own brightness setting. */
+/**
+ * Player brightness. Two ways, chosen in Settings → Gestures:
+ * - Whole screen: overrides the window's brightness (can go brighter than the phone). Some phones
+ *   (Xiaomi HyperOS) copy that level into the phone's own brightness when the app closes, so if
+ *   CamRec may modify system settings it notes the phone's brightness first and writes it back.
+ * - Video only: darkens the picture with a black layer; never touches the phone. 100% = phone level.
+ */
 object PlayerBrightness {
     /** The level the open player is using (0..1), or -1 when it follows the phone. Re-applied when the app comes back. */
     var session = -1f
         private set
 
-    /** The window's brightness 0..1; when the window follows the phone, the phone's current level. */
+    /** Video-only mode: the open gesture layer listens for level changes. */
+    var videoListener: ((Float) -> Unit)? = null
+
+    private val videoOnly get() = Store.settings.value.brightnessVideoOnly
+
+    /** The phone's own brightness and auto-brightness mode, noted before the player changed anything. */
+    private var phoneLevel: Int? = null
+    private var phoneMode: Int? = null
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    fun canRestorePhone(context: Context) = android.provider.Settings.System.canWrite(context)
+
+    /** Note the phone's brightness, while the window isn't overriding it. */
+    fun capturePhone(context: Context) {
+        main.removeCallbacksAndMessages(null)
+        try {
+            val cr = context.contentResolver
+            phoneLevel = android.provider.Settings.System.getInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS)
+            phoneMode = android.provider.Settings.System.getInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE)
+        } catch (_: Exception) { phoneLevel = null; phoneMode = null }
+    }
+
+    /** The level the player starts a swipe from, 0..1. */
     fun current(context: Context): Float {
+        if (videoOnly) return if (session >= 0f) session else 1f
         val window = context.findActivity()?.window ?: return 0.5f
         val b = window.attributes.screenBrightness
         if (b >= 0f) return b
         return try {
-            android.provider.Settings.System.getInt(context.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f
+            (android.provider.Settings.System.getInt(context.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f).coerceIn(0f, 1f)
         } catch (_: Exception) { 0.5f }
     }
 
     fun apply(context: Context, brightness: Float) {
         session = brightness.coerceIn(0f, 1f)
+        if (videoOnly) {
+            videoListener?.invoke(session)
+            return
+        }
         val window = context.findActivity()?.window ?: return
         val attrs = window.attributes
-        attrs.screenBrightness = brightness.coerceIn(0f, 1f)
+        attrs.screenBrightness = session
         window.attributes = attrs
     }
 
-    /** Hand brightness back to the phone. [endSession] = the player is closing (otherwise the app is only paused). */
+    /**
+     * Hand brightness back to the phone. [endSession] = the player is closing (otherwise the app is
+     * only paused and [session] is re-applied on return).
+     */
     fun reset(context: Context, endSession: Boolean = true) {
-        if (endSession) session = -1f
-        val window = context.findActivity()?.window ?: return
-        val attrs = window.attributes
-        attrs.screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-        window.attributes = attrs
+        val window = context.findActivity()?.window
+        val overriding = window != null && window.attributes.screenBrightness >= 0f
+        if (window != null && overriding) {
+            val attrs = window.attributes
+            attrs.screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            window.attributes = attrs
+        }
+        if (overriding) restorePhone(context.applicationContext)
+        if (endSession) { session = -1f; videoListener?.invoke(1f) }
+    }
+
+    /** Write the noted phone brightness back, now and again shortly after in case the phone copies ours late. */
+    private fun restorePhone(app: Context) {
+        val level = phoneLevel ?: return
+        if (!canRestorePhone(app)) return
+        val write = Runnable {
+            try {
+                val cr = app.contentResolver
+                phoneMode?.let { android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, it) }
+                android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, level)
+            } catch (_: Exception) { }
+        }
+        main.removeCallbacksAndMessages(null)
+        write.run()
+        main.postDelayed(write, 300)
+        main.postDelayed(write, 1_000)
     }
 }

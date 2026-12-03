@@ -57,6 +57,8 @@ data class Settings(
     val swipeBrightnessEnabled: Boolean = true,
     /** Keep the last brightness for the next video, even after the app is closed. */
     val rememberBrightness: Boolean = true,
+    /** Change only the video picture (true) instead of the whole screen's brightness (false). */
+    val brightnessVideoOnly: Boolean = false,
     /** Saved player brightness 0..1, or -1 to use the phone's brightness. */
     val playerBrightness: Float = -1f,
 )
@@ -94,6 +96,7 @@ object Store {
             seekByFrame = prefs.getBoolean("seekByFrame", d.seekByFrame),
             swipeBrightnessEnabled = prefs.getBoolean("swipeBrightnessEnabled", d.swipeBrightnessEnabled),
             rememberBrightness = prefs.getBoolean("rememberBrightness", d.rememberBrightness),
+            brightnessVideoOnly = prefs.getBoolean("brightnessVideoOnly", d.brightnessVideoOnly),
             playerBrightness = prefs.getFloat("playerBrightness", d.playerBrightness),
         )
     }
@@ -119,6 +122,7 @@ object Store {
             .putBoolean("seekByFrame", s.seekByFrame)
             .putBoolean("swipeBrightnessEnabled", s.swipeBrightnessEnabled)
             .putBoolean("rememberBrightness", s.rememberBrightness)
+            .putBoolean("brightnessVideoOnly", s.brightnessVideoOnly)
             .putFloat("playerBrightness", s.playerBrightness)
             .apply()
         _settings.value = s
