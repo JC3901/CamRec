@@ -75,6 +75,11 @@ fun SettingsScreen(nav: Nav) {
             Store.updateSettings { it.copy(splitMinutes = v) }
         }
 
+        Section("Playback")
+        Toggle("Open recordings in fullscreen", "Play recordings in landscape with the title bar and system bars hidden.", s.playerStartFullscreen) { on ->
+            Store.updateSettings { it.copy(playerStartFullscreen = on) }
+        }
+
         Section("Gestures")
         GestureSettings()
 

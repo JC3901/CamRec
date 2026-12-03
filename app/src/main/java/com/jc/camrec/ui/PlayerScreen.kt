@@ -37,7 +37,8 @@ import java.io.File
 fun PlayerScreen(path: String, nav: Nav) {
     val context = LocalContext.current
     val player = remember(path) { Players.file(context, path, Store.position(path)) }
-    var fullscreen by remember { mutableStateOf(false) }
+    val startFullscreen = remember { Store.settings.value.playerStartFullscreen }
+    var fullscreen by remember { mutableStateOf(startFullscreen) }
     var showGestures by remember { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
 
@@ -57,13 +58,15 @@ fun PlayerScreen(path: String, nav: Nav) {
     }
 
     val onFull: (Boolean) -> Unit = { full -> fullscreen = full; setFullscreen(context.findActivity(), full) }
+    LaunchedEffect(Unit) { if (startFullscreen) setFullscreen(context.findActivity(), true) }
 
     if (showGestures) GestureSettingsSheet(onDismiss = { showGestures = false })
 
     if (fullscreen) {
-        BackHandler { onFull(false) }
+        // Opened in fullscreen: Back closes the player. Otherwise Back first leaves fullscreen.
+        BackHandler { if (startFullscreen) nav.pop() else onFull(false) }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            VideoSurface(player, Modifier.fillMaxSize(), gestures = true, onControlsVisible = { controlsVisible = it }, onFullscreen = onFull)
+            VideoSurface(player, Modifier.fillMaxSize(), gestures = true, isFullscreen = true, onControlsVisible = { controlsVisible = it }, onFullscreen = onFull)
             if (controlsVisible) {
                 IconButton(onClick = { showGestures = true }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
                     Icon(Icons.Filled.Settings, "Gestures", tint = Color.White)

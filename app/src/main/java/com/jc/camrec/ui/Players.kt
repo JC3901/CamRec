@@ -77,6 +77,8 @@ fun VideoSurface(
     modifier: Modifier,
     /** Hold-for-speed and swipe-to-seek (see [PlaybackGestureLayout]). Off for live streams. */
     gestures: Boolean = false,
+    /** Shows the PlayerView's fullscreen button in its "exit fullscreen" state. */
+    isFullscreen: Boolean = false,
     onControlsVisible: ((Boolean) -> Unit)? = null,
     onFullscreen: (Boolean) -> Unit,
 ) {
@@ -87,6 +89,7 @@ fun VideoSurface(
         setShowNextButton(false)
         setShowPreviousButton(false)
         setFullscreenButtonClickListener { full -> onFullscreen(full) }
+        if (isFullscreen) setFullscreenButtonState(true)
         if (onControlsVisible != null) {
             setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v -> onControlsVisible(v == View.VISIBLE) })
         }
