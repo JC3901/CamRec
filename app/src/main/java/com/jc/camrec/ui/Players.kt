@@ -118,7 +118,7 @@ fun VideoSurface(
  */
 @OptIn(UnstableApi::class)
 private fun enableLiveScrubbing(view: PlayerView) {
-    val timeBar = view.findViewById<androidx.media3.ui.TimeBar>(androidx.media3.ui.R.id.exo_progress) ?: return
+    val timeBar = view.findViewById<View>(androidx.media3.ui.R.id.exo_progress) as? androidx.media3.ui.TimeBar ?: return
     timeBar.addListener(object : androidx.media3.ui.TimeBar.OnScrubListener {
         private var wasPlaying = false
         private var lastSeekAt = 0L
