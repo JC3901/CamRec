@@ -79,6 +79,9 @@ fun SettingsScreen(nav: Nav) {
         Toggle("Open recordings in fullscreen", "Play recordings in landscape with the title bar and system bars hidden.", s.playerStartFullscreen) { on ->
             Store.updateSettings { it.copy(playerStartFullscreen = on) }
         }
+        Toggle("Resume where I left off", "When off, recordings always start from the beginning.", s.playerResume) { on ->
+            Store.updateSettings { it.copy(playerResume = on) }
+        }
 
         Section("Gestures")
         GestureSettings()

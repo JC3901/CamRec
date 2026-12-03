@@ -40,6 +40,8 @@ data class Settings(
 
     /** Open library recordings straight in fullscreen landscape. */
     val playerStartFullscreen: Boolean = true,
+    /** Continue recordings where they were left off (false = always start from the beginning). */
+    val playerResume: Boolean = false,
 
     // Gestures (library player).
     /** Press and hold on the video to play it at [holdSpeed]. */
@@ -88,6 +90,7 @@ object Store {
             notifyOnLive = prefs.getBoolean("notifyOnLive", d.notifyOnLive),
             adultConfirmed = prefs.getBoolean("adultConfirmed", d.adultConfirmed),
             playerStartFullscreen = prefs.getBoolean("playerStartFullscreen", d.playerStartFullscreen),
+            playerResume = prefs.getBoolean("playerResume", d.playerResume),
             holdSpeedEnabled = prefs.getBoolean("holdSpeedEnabled", d.holdSpeedEnabled),
             holdSpeed = prefs.getFloat("holdSpeed", d.holdSpeed).coerceIn(0f, MAX_HOLD_SPEED),
             holdSwipeEnabled = prefs.getBoolean("holdSwipeEnabled", d.holdSwipeEnabled),
@@ -114,6 +117,7 @@ object Store {
             .putBoolean("notifyOnLive", s.notifyOnLive)
             .putBoolean("adultConfirmed", s.adultConfirmed)
             .putBoolean("playerStartFullscreen", s.playerStartFullscreen)
+            .putBoolean("playerResume", s.playerResume)
             .putBoolean("holdSpeedEnabled", s.holdSpeedEnabled)
             .putFloat("holdSpeed", s.holdSpeed)
             .putBoolean("holdSwipeEnabled", s.holdSwipeEnabled)

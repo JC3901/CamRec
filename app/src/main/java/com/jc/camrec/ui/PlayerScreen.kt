@@ -36,7 +36,9 @@ import java.io.File
 @Composable
 fun PlayerScreen(path: String, nav: Nav) {
     val context = LocalContext.current
-    val player = remember(path) { Players.file(context, path, Store.position(path)) }
+    val player = remember(path) {
+        Players.file(context, path, if (Store.settings.value.playerResume) Store.position(path) else 0L)
+    }
     val startFullscreen = remember { Store.settings.value.playerStartFullscreen }
     var fullscreen by remember { mutableStateOf(startFullscreen) }
     var showGestures by remember { mutableStateOf(false) }
