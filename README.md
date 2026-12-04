@@ -5,7 +5,7 @@ A native Android app for browsing, watching and recording public live rooms on *
 - **Discover**: browse live rooms by site and category, search, or open a room by name or link.
 - **Watch**: live playback (ExoPlayer, LL-HLS with separate audio), follow, record.
 - **Following**: your followed rooms with their live status. Turn on background auto-record to record them whenever they go live.
-- **Recordings**: active recordings with a Stop & save button, plus a library with a player that resumes where you left off. Share, save to Gallery, or delete recordings.
+- **Recordings**: active recordings with a Stop & save button, plus a library with a player (fullscreen, hold for speed, swipe to seek and change brightness; optional resume where you left off). Share, save to Gallery, or delete recordings.
 - Recording copies the stream without re-encoding. The app captures HLS segments, then joins them into an MP4 with Android's MediaMuxer. Short drop-outs are merged into one video, and long recordings can be split.
 - If a site shows a check page, open it once in the in-app browser. The app reuses that session.
 

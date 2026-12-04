@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
@@ -71,19 +72,82 @@ fun setFullscreen(activity: Activity?, on: Boolean) {
 
 @OptIn(UnstableApi::class)
 @Composable
-fun VideoSurface(player: ExoPlayer, modifier: Modifier, onFullscreen: (Boolean) -> Unit) {
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            PlayerView(ctx).apply {
-                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                this.player = player
-                keepScreenOn = true
-                setShowNextButton(false)
-                setShowPreviousButton(false)
-                setFullscreenButtonClickListener { full -> onFullscreen(full) }
-            }
-        },
-        update = { it.player = player },
-    )
+fun VideoSurface(
+    player: ExoPlayer,
+    modifier: Modifier,
+    /** Hold-for-speed and swipe-to-seek (see [PlaybackGestureLayout]). Off for live streams. */
+    gestures: Boolean = false,
+    /** Shows the PlayerView's fullscreen button in its "exit fullscreen" state. */
+    isFullscreen: Boolean = false,
+    onControlsVisible: ((Boolean) -> Unit)? = null,
+    onFullscreen: (Boolean) -> Unit,
+) {
+    fun makePlayerView(ctx: Context) = PlayerView(ctx).apply {
+        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        this.player = player
+        keepScreenOn = true
+        setShowNextButton(false)
+        setShowPreviousButton(false)
+        setFullscreenButtonClickListener { full -> onFullscreen(full) }
+        if (isFullscreen) setFullscreenButtonState(true)
+        if (gestures) enableLiveScrubbing(this)
+        if (onControlsVisible != null) {
+            setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v -> onControlsVisible(v == View.VISIBLE) })
+        }
+    }
+
+    if (gestures) {
+        AndroidView(
+            modifier = modifier,
+            factory = { ctx -> PlaybackGestureLayout(ctx, makePlayerView(ctx)).also { it.player = player } },
+            update = { it.player = player; it.playerView.player = player },
+        )
+    } else {
+        AndroidView(
+            modifier = modifier,
+            factory = { ctx -> makePlayerView(ctx) },
+            update = { it.player = player },
+        )
+    }
+}
+
+/**
+ * Makes dragging the progress bar move the video while you drag (PlayerView normally only seeks
+ * when you let go). Seeks go to the nearest keyframe while dragging so they keep up, and the
+ * PlayerView's own seek on release lands on the exact spot.
+ */
+@OptIn(UnstableApi::class)
+private fun enableLiveScrubbing(view: PlayerView) {
+    val timeBar = view.findViewById<View>(androidx.media3.ui.R.id.exo_progress) as? androidx.media3.ui.TimeBar ?: return
+    timeBar.addListener(object : androidx.media3.ui.TimeBar.OnScrubListener {
+        private var wasPlaying = false
+        private var lastSeekAt = 0L
+        private val exo get() = view.player as? ExoPlayer
+
+        override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) {
+            val p = exo ?: return
+            wasPlaying = p.playWhenReady
+            p.playWhenReady = false
+            p.setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)
+            seek(p, position)
+        }
+
+        override fun onScrubMove(timeBar: androidx.media3.ui.TimeBar, position: Long) {
+            val p = exo ?: return
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastSeekAt >= 60) seek(p, position)
+        }
+
+        override fun onScrubStop(timeBar: androidx.media3.ui.TimeBar, position: Long, canceled: Boolean) {
+            val p = exo ?: return
+            p.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
+            p.seekTo(position)
+            p.playWhenReady = wasPlaying
+        }
+
+        private fun seek(p: ExoPlayer, position: Long) {
+            lastSeekAt = android.os.SystemClock.uptimeMillis()
+            p.seekTo(position)
+        }
+    })
 }

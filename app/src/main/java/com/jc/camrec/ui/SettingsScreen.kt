@@ -75,6 +75,17 @@ fun SettingsScreen(nav: Nav) {
             Store.updateSettings { it.copy(splitMinutes = v) }
         }
 
+        Section("Playback")
+        Toggle("Open recordings in fullscreen", "Play recordings in landscape with the title bar and system bars hidden.", s.playerStartFullscreen) { on ->
+            Store.updateSettings { it.copy(playerStartFullscreen = on) }
+        }
+        Toggle("Resume where I left off", "When off, recordings always start from the beginning.", s.playerResume) { on ->
+            Store.updateSettings { it.copy(playerResume = on) }
+        }
+
+        Section("Gestures")
+        GestureSettings()
+
         Section("Background running")
         Hint(
             if (unrestricted) "Battery optimization is off for CamRec, so recordings keep running in the background."
@@ -108,16 +119,16 @@ private fun requestUnrestricted(context: android.content.Context) {
 }
 
 @Composable
-private fun Section(title: String) {
+internal fun Section(title: String) {
     HorizontalDivider()
     Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
-private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun Toggle(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun Toggle(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title)
@@ -128,7 +139,7 @@ private fun Toggle(title: String, subtitle: String?, checked: Boolean, onChange:
 }
 
 @Composable
-private fun Choice(title: String, value: Int, options: List<Pair<Int, String>>, onPick: (Int) -> Unit) {
+internal fun <T> Choice(title: String, value: T, options: List<Pair<T, String>>, onPick: (T) -> Unit) {
     Column {
         Text(title)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

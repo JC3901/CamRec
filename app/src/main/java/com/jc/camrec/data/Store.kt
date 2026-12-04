@@ -37,7 +37,35 @@ data class Settings(
     /** Heads-up notification when a followed room goes live. */
     val notifyOnLive: Boolean = true,
     val adultConfirmed: Boolean = false,
+
+    /** Open library recordings straight in fullscreen landscape. */
+    val playerStartFullscreen: Boolean = true,
+    /** Continue recordings where they were left off (false = always start from the beginning). */
+    val playerResume: Boolean = false,
+
+    // Gestures (library player).
+    /** Press and hold on the video to play it at [holdSpeed]. */
+    val holdSpeedEnabled: Boolean = true,
+    /** 0.00x to 6.00x. 0 freezes the picture while held. */
+    val holdSpeed: Float = 2.0f,
+    /** While holding, slide left/right to change the speed by [holdSwipeStep]. */
+    val holdSwipeEnabled: Boolean = true,
+    val holdSwipeStep: Float = 0.25f,
+    /** Swipe left/right on the video to seek. */
+    val swipeSeekEnabled: Boolean = true,
+    /** Seek by single frames instead of seconds. */
+    val seekByFrame: Boolean = false,
+    /** Swipe up/down on the left half of the video to change the brightness. */
+    val swipeBrightnessEnabled: Boolean = true,
+    /** Keep the last brightness for the next video, even after the app is closed. */
+    val rememberBrightness: Boolean = true,
+    /** Change only the video picture (true) instead of the whole screen's brightness (false). */
+    val brightnessVideoOnly: Boolean = false,
+    /** Saved player brightness 0..1, or -1 to use the phone's brightness. */
+    val playerBrightness: Float = -1f,
 )
+
+const val MAX_HOLD_SPEED = 6f
 
 object Store {
     private val prefs by lazy { App.ctx.getSharedPreferences("camrec", Context.MODE_PRIVATE) }
@@ -61,6 +89,18 @@ object Store {
             notifyOnStart = prefs.getBoolean("notifyOnStart", d.notifyOnStart),
             notifyOnLive = prefs.getBoolean("notifyOnLive", d.notifyOnLive),
             adultConfirmed = prefs.getBoolean("adultConfirmed", d.adultConfirmed),
+            playerStartFullscreen = prefs.getBoolean("playerStartFullscreen", d.playerStartFullscreen),
+            playerResume = prefs.getBoolean("playerResume", d.playerResume),
+            holdSpeedEnabled = prefs.getBoolean("holdSpeedEnabled", d.holdSpeedEnabled),
+            holdSpeed = prefs.getFloat("holdSpeed", d.holdSpeed).coerceIn(0f, MAX_HOLD_SPEED),
+            holdSwipeEnabled = prefs.getBoolean("holdSwipeEnabled", d.holdSwipeEnabled),
+            holdSwipeStep = prefs.getFloat("holdSwipeStep", d.holdSwipeStep),
+            swipeSeekEnabled = prefs.getBoolean("swipeSeekEnabled", d.swipeSeekEnabled),
+            seekByFrame = prefs.getBoolean("seekByFrame", d.seekByFrame),
+            swipeBrightnessEnabled = prefs.getBoolean("swipeBrightnessEnabled", d.swipeBrightnessEnabled),
+            rememberBrightness = prefs.getBoolean("rememberBrightness", d.rememberBrightness),
+            brightnessVideoOnly = prefs.getBoolean("brightnessVideoOnly", d.brightnessVideoOnly),
+            playerBrightness = prefs.getFloat("playerBrightness", d.playerBrightness),
         )
     }
 
@@ -76,6 +116,18 @@ object Store {
             .putBoolean("notifyOnStart", s.notifyOnStart)
             .putBoolean("notifyOnLive", s.notifyOnLive)
             .putBoolean("adultConfirmed", s.adultConfirmed)
+            .putBoolean("playerStartFullscreen", s.playerStartFullscreen)
+            .putBoolean("playerResume", s.playerResume)
+            .putBoolean("holdSpeedEnabled", s.holdSpeedEnabled)
+            .putFloat("holdSpeed", s.holdSpeed)
+            .putBoolean("holdSwipeEnabled", s.holdSwipeEnabled)
+            .putFloat("holdSwipeStep", s.holdSwipeStep)
+            .putBoolean("swipeSeekEnabled", s.swipeSeekEnabled)
+            .putBoolean("seekByFrame", s.seekByFrame)
+            .putBoolean("swipeBrightnessEnabled", s.swipeBrightnessEnabled)
+            .putBoolean("rememberBrightness", s.rememberBrightness)
+            .putBoolean("brightnessVideoOnly", s.brightnessVideoOnly)
+            .putFloat("playerBrightness", s.playerBrightness)
             .apply()
         _settings.value = s
     }
