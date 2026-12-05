@@ -137,7 +137,7 @@ object Store {
         (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
             Follow(o.getString("site"), o.getString("username"), o.optBoolean("autoRecord", true), o.optLong("addedAt"))
-        }
+        }.filter { com.jc.camrec.sites.Site.find(it.site) != null } // drop rooms on sites no longer supported (Stripchat)
     } catch (_: Exception) { emptyList() }
 
     @Synchronized

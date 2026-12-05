@@ -91,7 +91,10 @@ class AlertActionReceiver : BroadcastReceiver() {
         val key = Follow.key(siteId, username)
         when (intent.action) {
             LiveAlerts.ACTION_STOP -> { Recorder.stop(key); LiveAlerts.cancel(key) }
-            LiveAlerts.ACTION_RECORD -> { LiveAlerts.cancel(key); Recorder.start(Site.byId(siteId), username, auto = true) }
+            LiveAlerts.ACTION_RECORD -> {
+                LiveAlerts.cancel(key)
+                Site.find(siteId)?.let { Recorder.start(it, username, auto = true) }
+            }
         }
     }
 }

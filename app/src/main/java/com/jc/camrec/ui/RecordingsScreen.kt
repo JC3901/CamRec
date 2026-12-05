@@ -123,7 +123,7 @@ private fun ActiveCard(rec: ActiveRecording, now: Long, nav: Nav) {
             Column(Modifier.weight(1f)) {
                 Text(rec.username, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "${Site.byId(rec.site).name} · ${rec.state} · ${formatDuration(now - rec.startedAt)} · ${formatBytes(rec.bytes)}" +
+                    "${Site.nameFor(rec.site)} · ${rec.state} · ${formatDuration(now - rec.startedAt)} · ${formatBytes(rec.bytes)}" +
                         (if (rec.height > 0) " · ${rec.height}p" else "") + (if (rec.auto) " · auto" else ""),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -156,7 +156,7 @@ private fun RecordingRow(r: Recording, onOpen: () -> Unit, onChanged: () -> Unit
                 Text(r.username, fontWeight = FontWeight.SemiBold)
                 Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(r.startedAt)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("${Site.byId(r.site).name} · ${formatBytes(r.bytes)}" + if (r.file.extension == "ts") " · raw" else "",
+                Text("${Site.nameFor(r.site)} · ${formatBytes(r.bytes)}" + if (r.file.extension == "ts") " · raw" else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Box {

@@ -23,7 +23,7 @@ data class RoomStatus(
     val viewers: Int = 0,
     val title: String? = null,
     val thumbnail: String? = null,
-    /** Query parameters every playlist/segment URL of this stream needs (Stripchat's pkey). */
+    /** Query parameters every playlist/segment URL of this stream needs (none for Chaturbate). */
     val urlParams: Map<String, String> = emptyMap(),
 )
 
@@ -53,17 +53,24 @@ interface Site {
     fun status(username: String): RoomStatus
 
     companion object {
-        val all: List<Site> by lazy { listOf(Chaturbate, Stripchat) }
+        val all: List<Site> by lazy { listOf(Chaturbate) }
         fun byId(id: String): Site = all.firstOrNull { it.id == id } ?: Chaturbate
 
-        /** Accepts "name", "chaturbate.com/name", "https://stripchat.com/name", ... */
+        /** The site with this id, or null for one the app no longer supports (e.g. Stripchat). */
+        fun find(id: String): Site? = all.firstOrNull { it.id == id }
+
+        /** Display name for a site id, including ones no longer supported (old recordings). */
+        fun nameFor(id: String): String = find(id)?.name ?: id.replaceFirstChar { it.uppercase() }
+
+        /** Accepts "name", "chaturbate.com/name", "https://chaturbate.com/name", ... */
         fun parseRoom(input: String, fallback: Site): Pair<Site, String>? {
             val text = input.trim().removePrefix("@")
             if (text.isEmpty()) return null
             val lower = text.lowercase()
             val site = when {
                 "chaturbate." in lower -> Chaturbate
-                "stripchat." in lower -> Stripchat
+                // A link to another site: don't treat its room name as a Chaturbate room.
+                Regex("^(https?://)?([a-z0-9-]+\\.)+[a-z]{2,}/").containsMatchIn(lower) -> return null
                 else -> fallback
             }
             val name = if ("/" in text || Regex("\\.(com|net|org)\\b").containsMatchIn(lower)) {

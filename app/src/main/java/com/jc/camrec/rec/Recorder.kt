@@ -129,10 +129,10 @@ object Recorder {
 
     /**
      * Paid shows hide the public stream for a while, then the room comes back. Returns a label for
-     * these states (Chaturbate "hidden" and Stripchat "groupShow" are ticket shows), or null.
+     * these states (Chaturbate "hidden" is a ticket show), or null.
      */
     fun paidShow(state: String?): String? = when (state?.lowercase()) {
-        "hidden", "groupshow" -> "ticket show"
+        "hidden" -> "ticket show"
         "group" -> "group show"
         "private", "p2p", "virtualprivate" -> "private show"
         else -> null

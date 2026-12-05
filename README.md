@@ -1,6 +1,6 @@
 # CamRec
 
-A native Android app for browsing, watching and recording public live rooms on **Chaturbate** and **Stripchat**. It's a rewrite of the live-cam part of [Open EasyX](https://github.com/raccommode/OpenEasyX) and needs no server.
+A native Android app for browsing, watching and recording public live rooms on **Chaturbate**. It's a rewrite of the live-cam part of [Open EasyX](https://github.com/raccommode/OpenEasyX) and needs no server.
 
 - **Discover**: browse live rooms by site and category, search, or open a room by name or link.
 - **Watch**: live playback (ExoPlayer, LL-HLS with separate audio), follow, record.

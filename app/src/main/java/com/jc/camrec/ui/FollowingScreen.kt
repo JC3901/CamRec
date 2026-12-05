@@ -191,10 +191,12 @@ fun AddRoomDialog(onDismiss: () -> Unit, onAdd: (Site, String) -> Unit) {
         title = { Text("Follow a room") },
         text = {
             Column {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Site.all.forEach { s -> FilterChip(selected = site == s, onClick = { site = s }, label = { Text(s.name) }) }
+                if (Site.all.size > 1) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Site.all.forEach { s -> FilterChip(selected = site == s, onClick = { site = s }, label = { Text(s.name) }) }
+                    }
+                    Spacer(Modifier.height(8.dp))
                 }
-                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true,
                     label = { Text("Room name or link") })
                 if (parsed != null && parsed.first != site) {

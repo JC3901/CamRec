@@ -156,10 +156,12 @@ fun DiscoverScreen(nav: Nav) {
             contentPadding = PaddingValues(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(Site.all) { site ->
-                FilterChip(selected = s.site == site, onClick = { s.site = site }, label = { Text(site.name) })
+            if (Site.all.size > 1) {
+                items(Site.all) { site ->
+                    FilterChip(selected = s.site == site, onClick = { s.site = site }, label = { Text(site.name) })
+                }
+                item { Box(Modifier.size(width = 8.dp, height = 1.dp)) }
             }
-            item { Box(Modifier.size(width = 8.dp, height = 1.dp)) }
             items(Gender.entries.toList()) { g ->
                 FilterChip(selected = s.gender == g, onClick = { s.gender = g }, label = { Text(g.label) })
             }
