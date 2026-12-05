@@ -89,6 +89,7 @@ fun VideoSurface(
         setShowNextButton(false)
         setShowPreviousButton(false)
         setFullscreenButtonClickListener { full -> onFullscreen(full) }
+        keepVideoBright(this)
         if (isFullscreen) setFullscreenButtonState(true)
         if (gestures) enableLiveScrubbing(this)
         if (onControlsVisible != null) {
@@ -150,4 +151,20 @@ private fun enableLiveScrubbing(view: PlayerView) {
             p.seekTo(position)
         }
     })
+}
+
+/**
+ * PlayerView puts a 60% black layer over the whole video while its controls show, and a solid dark
+ * strip behind the progress bar. Remove the full-screen layer and swap the strip for a light fade
+ * at the bottom, so tapping or scrubbing doesn't darken the picture.
+ */
+@OptIn(UnstableApi::class)
+private fun keepVideoBright(view: PlayerView) {
+    view.findViewById<View>(androidx.media3.ui.R.id.exo_controls_background)
+        ?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+    view.findViewById<View>(androidx.media3.ui.R.id.exo_bottom_bar)?.background =
+        android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+            intArrayOf(0x66000000, 0x00000000),
+        )
 }
